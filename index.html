@@ -1,90 +1,127 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Super Kwadrat - Poziomy Trudności</title>
+    <title>Omega Ultra - Pro Gamer Edition</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <style>
-        body { margin: 0; background: #1a1a1a; color: #00ff00; font-family: 'Courier New', Courier, monospace; overflow: hidden; text-align: center; }
-        canvas { background: #000; display: block; margin: 20px auto; border: 5px solid #333; box-shadow: 0 0 20px rgba(0,255,0,0.2); }
-        .stats { font-size: 20px; margin-top: 10px; }
+        body { margin: 0; background: #0a0a0a; color: #fff; font-family: 'Segoe UI', sans-serif; overflow: hidden; touch-action: none; text-align: center; }
+        canvas { background: radial-gradient(circle, #111 0%, #000 100%); display: block; margin: 10px auto; border: 2px solid #333; border-radius: 10px; max-width: 95%; height: auto; box-shadow: 0 0 20px rgba(0,255,255,0.1); }
+        .ui { display: flex; justify-content: space-around; padding: 10px; font-weight: bold; background: #111; }
+        .controls { display: flex; justify-content: center; gap: 30px; margin-top: 15px; }
+        .btn { width: 70px; height: 70px; background: rgba(255,255,255,0.1); border: 2px solid #555; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 25px; user-select: none; }
+        .shop { margin-top: 10px; display: flex; justify-content: center; gap: 10px; }
+        .shop-item { width: 40px; height: 40px; border: 2px solid #fff; cursor: pointer; border-radius: 5px; }
     </style>
 </head>
 <body>
-    <h1>POZIOM TRUDNOŚCI: <span id="levelDisplay">1</span></h1>
-    <div class="stats">WYNIK: <span id="scoreDisplay">0</span></div>
-    <canvas id="gameCanvas" width="400" height="500"></canvas>
-    <p>Steruj STRZAŁKAMI. Przetrwaj jak najdłużej!</p>
+    <div class="ui">
+        <div>SCORE: <span id="score">0</span></div>
+        <div style="color: gold;">COINS: <span id="coins">0</span></div>
+        <div style="color: #0ff;">BEST: <span id="best">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="450"></canvas>
+
+    <div class="shop">
+        <div class="shop-item" style="background: red;" onclick="changeColor('red')"></div>
+        <div class="shop-item" style="background: #0f0;" onclick="changeColor('#0f0')"></div>
+        <div class="shop-item" style="background: #0cf;" onclick="changeColor('#0cf')"></div>
+        <div class="shop-item" style="background: #f0f;" onclick="changeColor('#f0f')"></div>
+    </div>
+
+    <div class="controls">
+        <div class="btn" id="leftBtn">◀</div>
+        <div class="btn" id="rightBtn">▶</div>
+    </div>
 
     <script>
         const canvas = document.getElementById("gameCanvas");
         const ctx = canvas.getContext("2d");
 
-        let player = { x: 180, y: 450, size: 30, color: "#ff0000" };
-        let enemies = [];
+        let player = { x: 185, y: 380, size: 30, color: localStorage.getItem('playerColor') || 'red', shield: false };
         let score = 0;
-        let level = 1;
-        let enemySpeed = 4;
-        let spawnRate = 0.05;
+        let coins = parseInt(localStorage.getItem('totalCoins')) || 0;
+        let highScore = localStorage.getItem('highScore') || 0;
+        let enemies = [];
+        let collectibles = [];
+        let particles = [];
         let gameOver = false;
+        let moveLeft = false, moveRight = false;
 
-        let keys = {};
-        window.addEventListener("keydown", e => keys[e.code] = true);
-        window.addEventListener("keyup", e => keys[e.code] = false);
+        document.getElementById("best").innerText = highScore;
+        document.getElementById("coins").innerText = coins;
+
+        // Sterowanie
+        document.getElementById("leftBtn").ontouchstart = () => moveLeft = true;
+        document.getElementById("leftBtn").ontouchend = () => moveLeft = false;
+        document.getElementById("rightBtn").ontouchstart = () => moveRight = true;
+        document.getElementById("rightBtn").ontouchend = () => moveRight = false;
+        window.addEventListener("keydown", e => { if(e.code=="ArrowLeft") moveLeft=true; if(e.code=="ArrowRight") moveRight=true; });
+        window.addEventListener("keyup", e => { if(e.code=="ArrowLeft") moveLeft=false; if(e.code=="ArrowRight") moveRight=false; });
+
+        function changeColor(c) { player.color = c; localStorage.setItem('playerColor', c); }
+
+        function createParticle(x, y, color) {
+            for(let i=0; i<8; i++) particles.push({x, y, vx: Math.random()*4-2, vy: Math.random()*4-2, life: 20, color});
+        }
 
         function update() {
             if (gameOver) return;
+            if (moveLeft && player.x > 0) player.x -= 6;
+            if (moveRight && player.x < canvas.width - player.size) player.x += 6;
 
-            // Ruch gracza
-            if (keys["ArrowLeft"] && player.x > 0) player.x -= 7;
-            if (keys["ArrowRight"] && player.x < canvas.width - player.size) player.x += 7;
+            if (Math.random() < 0.04) enemies.push({x: Math.random()*(canvas.width-30), y: -30, speed: 3 + Math.random()*3});
+            if (Math.random() < 0.01) collectibles.push({x: Math.random()*(canvas.width-20), y: -20, type: 'coin'});
 
-            // System poziomów - co 10 punktów trudniej
-            let newLevel = Math.floor(score / 10) + 1;
-            if (newLevel > level) {
-                level = newLevel;
-                enemySpeed += 0.8; // Przeciwnicy przyspieszają
-                spawnRate += 0.01; // Jest ich więcej
-                document.getElementById("levelDisplay").innerText = level;
-            }
-
-            // Tworzenie przeciwników
-            if (Math.random() < spawnRate) {
-                enemies.push({ x: Math.random() * (canvas.width - 30), y: -30, size: 30 });
-            }
-
-            // Ruch i kolizje
-            enemies.forEach((enemy, index) => {
-                enemy.y += enemySpeed;
-
-                if (player.x < enemy.x + enemy.size && player.x + player.size > enemy.x &&
-                    player.y < enemy.y + enemy.size && player.y + player.size > enemy.y) {
-                    gameOver = true;
-                    alert("GAME OVER! Poziom: " + level + " | Wynik: " + score);
-                    location.reload();
+            // Logika przeciwników
+            enemies.forEach((e, i) => {
+                e.y += e.speed;
+                if (player.x < e.x + 30 && player.x + 30 > e.x && player.y < e.y + 30 && player.y + 30 > e.y) {
+                    if (player.shield) { player.shield = false; enemies.splice(i, 1); }
+                    else { 
+                        gameOver = true; 
+                        if(score > highScore) localStorage.setItem('highScore', score);
+                        localStorage.setItem('totalCoins', coins);
+                        alert("GAME OVER! Wynik: " + score); location.reload(); 
+                    }
                 }
+                if (e.y > canvas.height) { enemies.splice(i, 1); score++; document.getElementById("score").innerText = score; if(score%15==0) player.shield = true; }
+            });
 
-                if (enemy.y > canvas.height) {
-                    enemies.splice(index, 1);
-                    score++;
-                    document.getElementById("scoreDisplay").innerText = score;
+            // Logika monet
+            collectibles.forEach((c, i) => {
+                c.y += 3;
+                if (player.x < c.x + 20 && player.x + 30 > c.x && player.y < c.y + 20 && player.y + 30 > c.y) {
+                    coins++; createParticle(c.x, c.y, "gold"); collectibles.splice(i, 1);
+                    document.getElementById("coins").innerText = coins;
                 }
             });
+
+            particles.forEach((p, i) => { p.x += p.vx; p.y += p.vy; p.life--; if(p.life <= 0) particles.splice(i, 1); });
         }
 
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
-            // Gracz z lekką poświatą
-            ctx.shadowBlur = 10;
-            ctx.shadowColor = "red";
+            // Gracz i Tarcza
             ctx.fillStyle = player.color;
             ctx.fillRect(player.x, player.y, player.size, player.size);
-            
-            // Przeciwnicy (żółte bloki)
-            ctx.shadowColor = "yellow";
-            ctx.fillStyle = "yellow";
-            enemies.forEach(enemy => ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size));
-            
-            ctx.shadowBlur = 0; // Reset poświaty dla tekstu
+            if (player.shield) {
+                ctx.strokeStyle = "#0ff"; ctx.lineWidth = 3;
+                ctx.strokeRect(player.x-5, player.y-5, player.size+10, player.size+10);
+            }
+
+            // Przeciwnicy
+            ctx.fillStyle = "#555";
+            enemies.forEach(e => ctx.fillRect(e.x, e.y, 30, 30));
+
+            // Monety
+            ctx.fillStyle = "gold";
+            collectibles.forEach(c => { ctx.beginPath(); ctx.arc(c.x+10, c.y+10, 8, 0, Math.PI*2); ctx.fill(); });
+
+            // Cząsteczki
+            particles.forEach(p => { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 3, 3); });
+
             update();
             requestAnimationFrame(draw);
         }
