@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Super Kwadrat - Poziomy Trudności</title>
+    <style>
+        body { margin: 0; background: #1a1a1a; color: #00ff00; font-family: 'Courier New', Courier, monospace; overflow: hidden; text-align: center; }
+        canvas { background: #000; display: block; margin: 20px auto; border: 5px solid #333; box-shadow: 0 0 20px rgba(0,255,0,0.2); }
+        .stats { font-size: 20px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>POZIOM TRUDNOŚCI: <span id="levelDisplay">1</span></h1>
+    <div class="stats">WYNIK: <span id="scoreDisplay">0</span></div>
+    <canvas id="gameCanvas" width="400" height="500"></canvas>
+    <p>Steruj STRZAŁKAMI. Przetrwaj jak najdłużej!</p>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let player = { x: 180, y: 450, size: 30, color: "#ff0000" };
+        let enemies = [];
+        let score = 0;
+        let level = 1;
+        let enemySpeed = 4;
+        let spawnRate = 0.05;
+        let gameOver = false;
+
+        let keys = {};
+        window.addEventListener("keydown", e => keys[e.code] = true);
+        window.addEventListener("keyup", e => keys[e.code] = false);
+
+        function update() {
+            if (gameOver) return;
+
+            // Ruch gracza
+            if (keys["ArrowLeft"] && player.x > 0) player.x -= 7;
+            if (keys["ArrowRight"] && player.x < canvas.width - player.size) player.x += 7;
+
+            // System poziomów - co 10 punktów trudniej
+            let newLevel = Math.floor(score / 10) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                enemySpeed += 0.8; // Przeciwnicy przyspieszają
+                spawnRate += 0.01; // Jest ich więcej
+                document.getElementById("levelDisplay").innerText = level;
+            }
+
+            // Tworzenie przeciwników
+            if (Math.random() < spawnRate) {
+                enemies.push({ x: Math.random() * (canvas.width - 30), y: -30, size: 30 });
+            }
+
+            // Ruch i kolizje
+            enemies.forEach((enemy, index) => {
+                enemy.y += enemySpeed;
+
+                if (player.x < enemy.x + enemy.size && player.x + player.size > enemy.x &&
+                    player.y < enemy.y + enemy.size && player.y + player.size > enemy.y) {
+                    gameOver = true;
+                    alert("GAME OVER! Poziom: " + level + " | Wynik: " + score);
+                    location.reload();
+                }
+
+                if (enemy.y > canvas.height) {
+                    enemies.splice(index, 1);
+                    score++;
+                    document.getElementById("scoreDisplay").innerText = score;
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Gracz z lekką poświatą
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "red";
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+            
+            // Przeciwnicy (żółte bloki)
+            ctx.shadowColor = "yellow";
+            ctx.fillStyle = "yellow";
+            enemies.forEach(enemy => ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size));
+            
+            ctx.shadowBlur = 0; // Reset poświaty dla tekstu
+            update();
+            requestAnimationFrame(draw);
+        }
+        draw();
+    </script>
+</body>
+</html>
